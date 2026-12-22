@@ -3,49 +3,69 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0" />
-    <title>Wardrobe AR — WebXR & Marker</title>
+    <title>Wardrobe AR — Markerless & Marker</title>
     <script src="https://aframe.io/releases/1.3.0/aframe.min.js"></script>
     <script src="https://raw.githack.com/AR-js-org/AR.js/master/aframe/build/aframe-ar.js"></script>
     <style>
-      body { margin: 0; overflow: hidden; font-family: sans-serif; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        font-family: sans-serif;
+        touch-action: none;
+      }
       #status {
         position: fixed;
-        top: 12px;
+        top: 10px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 9999;
         background: rgba(0, 0, 0, 0.72);
         color: #fff;
-        font-size: 14px;
-        padding: 6px 14px;
-        border-radius: 20px;
+        font-size: 12px;
+        padding: 5px 12px;
+        border-radius: 16px;
         pointer-events: none;
         direction: rtl;
         white-space: nowrap;
+        max-width: 92vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #controls {
         position: fixed;
-        bottom: 20px;
+        bottom: 14px;
         left: 50%;
         transform: translateX(-50%);
         z-index: 9999;
-        display: flex;
-        flex-wrap: wrap;
+        display: inline-flex;
+        align-items: center;
         justify-content: center;
-        gap: 8px;
+        gap: 6px;
+        width: auto;
+        height: auto;
         direction: rtl;
-        max-width: 95vw;
+        pointer-events: auto;
       }
       .ar-btn {
-        background: rgba(0, 0, 0, 0.78);
+        appearance: none;
+        -webkit-appearance: none;
+        background: rgba(15, 23, 42, 0.82);
         color: #fff;
-        border: 1px solid rgba(255, 255, 255, 0.35);
-        border-radius: 24px;
-        padding: 10px 15px;
-        font-size: 13px;
-        font-weight: bold;
+        border: 1px solid rgba(255, 255, 255, 0.28);
+        border-radius: 18px;
+        padding: 7px 11px;
+        font-size: 11px;
+        line-height: 1.2;
+        font-weight: 700;
         cursor: pointer;
         white-space: nowrap;
+        width: auto;
+        min-width: 0;
+        flex: 0 0 auto;
+        backdrop-filter: blur(6px);
       }
       .ar-btn.active {
         background: #16a34a;
@@ -65,10 +85,10 @@
     <div id="status">جاري تحميل الموديل...</div>
 
     <div id="controls">
-      <button id="xrBtn" class="ar-btn primary" disabled>دخول AR الأرضية (WebXR)</button>
-      <button id="placeBtn" class="ar-btn" style="display:none;">تثبيت على الأرض</button>
-      <button id="lockBtn" class="ar-btn" disabled>تثبيت الماركر</button>
-      <button id="camBtn" class="ar-btn">تغيير الكاميرا</button>
+      <button id="lockBtn" class="ar-btn" disabled>تثبيت (ماركرليس)</button>
+      <button id="xrBtn" class="ar-btn primary" disabled>AR أرضية</button>
+      <button id="placeBtn" class="ar-btn" style="display:none;">إنزال هنا</button>
+      <button id="camBtn" class="ar-btn">كاميرا</button>
     </div>
 
     <a-scene
@@ -78,6 +98,7 @@
       webxr="optionalFeatures: hit-test, dom-overlay; overlayElement: #controls;"
       arjs="sourceType: webcam; debugUIEnabled: false;">
 
+      <!-- إضاءة ناعمة عشان الخامات تبان واضحة ومنورة -->
       <a-light type="ambient" color="#ffffff" intensity="1.15"></a-light>
       <a-light type="directional" color="#ffffff" intensity="0.95" position="2 4 3"></a-light>
 
@@ -86,9 +107,12 @@
       <a-entity id="wardrobe-scale" visible="false">
         <a-entity id="wardrobe-inner">
           <a-entity id="body" gltf-model="body.glb"></a-entity>
+
+          <!-- محور دوران door1 (بيتظبط من إحداثيات Rhino تحت) -->
           <a-entity id="door1-pivot">
             <a-entity id="door1" gltf-model="door1.glb"></a-entity>
           </a-entity>
+
           <a-entity id="d1" gltf-model="d1.glb"></a-entity>
           <a-entity id="d2" gltf-model="d2.glb"></a-entity>
         </a-entity>
@@ -99,17 +123,17 @@
 
     <script>
       // ===== الإعدادات السريعة للتجربة والتعديل =====
-      const HINGE_RHINO_CM = { x: -33.7, y: 301.0, z: 16.3 };
-      const DOOR1_ANGLE_DEG = 85;
-      const DRAWER_OPEN_CM = 30;
-      const TARGET_WIDTH = 1.5;
-      const ANIM_DURATION_MS = 600;
+      const HINGE_RHINO_CM = { x: -33.7, y: 301.0, z: 16.3 }; // إحداثيات EvaluatePt لـ door1
+      const DOOR1_ANGLE_DEG = 85;    // لو الضلفة فتحت لجوه بدل لبره غيّرها إلى -85
+      const DRAWER_OPEN_CM = 30;     // مسافة فتح الدرجين بالسنتيمتر (لو فتحوا لورا خليها -30)
+      const TARGET_WIDTH = 1.5;      // حجم الدولاب نسبةً لعرض الماركر (كبره أو صغره من هنا)
+      const ANIM_DURATION_MS = 600;  // سرعة الحركة بالملي ثانية (600 = 0.6 ثانية)
       // =============================================
 
       const statusEl = document.getElementById('status');
+      const lockBtn = document.getElementById('lockBtn');
       const xrBtn = document.getElementById('xrBtn');
       const placeBtn = document.getElementById('placeBtn');
-      const lockBtn = document.getElementById('lockBtn');
       const camBtn = document.getElementById('camBtn');
 
       const sceneEl = document.querySelector('a-scene');
@@ -125,7 +149,7 @@
 
       let unitFactor = 0.01;
       let isReady = false;
-      let isLocked = false;
+      let isMarkerless = false;
       let markerVisible = false;
       let baseScale = 1;
       const loadedModels = { body: false, door1: false, d1: false, d2: false };
@@ -142,7 +166,7 @@
       markerEl.object3D.add(scaleWrapper.object3D);
 
       function isWardrobeInteractive() {
-        return isReady && (Boolean(xrSession) || isLocked || markerVisible);
+        return isReady && (Boolean(xrSession) || isMarkerless || markerVisible);
       }
 
       function updateStatus() {
@@ -153,21 +177,75 @@
         }
         if (xrSession) {
           statusEl.textContent = hasHitPose
-            ? 'وجّه المؤشر على الأرض واضغط «تثبيت على الأرض»'
-            : 'حرّك الموبايل ببطء لاكتشاف الأرضية...';
+            ? 'وجّه المؤشر واضغط «إنزال هنا»'
+            : 'حرّك الموبايل لاكتشاف الأرضية...';
           return;
         }
-        if (isLocked) {
-          statusEl.textContent = 'مثبّت — اسحب للتدوير أو المس الضلفة/الدرج';
+        if (isMarkerless) {
+          statusEl.textContent = 'ماركرليس — اسحب 1 للّف / 2 للتكبير / المس للفتح';
         } else if (!markerVisible) {
-          statusEl.textContent = 'وجّه الكاميرا على ماركر IT أو ادخل AR الأرضية';
+          statusEl.textContent = 'وجّه الكاميرا على ماركر IT أو اضغط تثبيت';
         } else {
-          statusEl.textContent = 'المس الضلفة/الدرج أو ثبّت الموديل';
+          statusEl.textContent = 'المس للفتح أو اضغط «تثبيت (ماركرليس)»';
         }
-        lockBtn.disabled = !(isReady && (markerVisible || isLocked));
+        lockBtn.disabled = !isReady;
       }
 
-      // ===== فحص دعم WebXR AR =====
+      // ===== تحويل الموديل إلى ماركرليس (تثبيت بدون ماركر) =====
+      function placeInFrontOfCamera() {
+        sceneEl.object3D.updateMatrixWorld(true);
+        const cam = sceneEl.camera;
+        const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
+        const pos = cam.position.clone().addScaledVector(forward, 1.8);
+        pos.y = Math.min(pos.y - 0.65, -0.4);
+
+        sceneEl.object3D.add(scaleWrapper.object3D);
+        scaleWrapper.object3D.position.copy(pos);
+        scaleWrapper.object3D.rotation.set(0, cam.rotation.y + Math.PI, 0);
+        scaleWrapper.object3D.scale.set(baseScale * 0.45, baseScale * 0.45, baseScale * 0.45);
+        scaleWrapper.object3D.visible = true;
+      }
+
+      function toggleMarkerlessLock() {
+        if (!isReady || xrSession) return;
+
+        if (!isMarkerless) {
+          sceneEl.object3D.updateMatrixWorld(true);
+          if (markerVisible) {
+            const worldPos = new THREE.Vector3();
+            const worldQuat = new THREE.Quaternion();
+            const worldScale = new THREE.Vector3();
+            scaleWrapper.object3D.getWorldPosition(worldPos);
+            scaleWrapper.object3D.getWorldQuaternion(worldQuat);
+            scaleWrapper.object3D.getWorldScale(worldScale);
+
+            sceneEl.object3D.add(scaleWrapper.object3D);
+            scaleWrapper.object3D.position.copy(worldPos);
+            scaleWrapper.object3D.quaternion.copy(worldQuat);
+            scaleWrapper.object3D.scale.copy(worldScale);
+          } else {
+            placeInFrontOfCamera();
+          }
+          scaleWrapper.object3D.visible = true;
+          isMarkerless = true;
+          lockBtn.textContent = 'عودة للماركر';
+          lockBtn.classList.add('active');
+        } else {
+          markerEl.object3D.add(scaleWrapper.object3D);
+          scaleWrapper.object3D.position.set(0, 0, 0);
+          scaleWrapper.object3D.quaternion.identity();
+          scaleWrapper.object3D.scale.set(baseScale, baseScale, baseScale);
+          scaleWrapper.object3D.visible = markerVisible;
+
+          isMarkerless = false;
+          lockBtn.textContent = 'تثبيت (ماركرليس)';
+          lockBtn.classList.remove('active');
+        }
+        updateStatus();
+      }
+      lockBtn.addEventListener('click', toggleMarkerlessLock);
+
+      // ===== WebXR Hit-Test (تثبيت حقيقي على الأرضية والمشي حوله) =====
       async function checkWebXRSupport() {
         if (!navigator.xr || !navigator.xr.isSessionSupported) return;
         try {
@@ -203,7 +281,6 @@
           xrViewerSpace = await session.requestReferenceSpace('viewer');
           xrHitSource = await session.requestHitTestSource({ space: xrViewerSpace });
 
-          // إخفاء فيديو AR.js أثناء جلسة WebXR
           const arVideo = document.querySelector('#arjs-video');
           if (arVideo) arVideo.style.display = 'none';
 
@@ -212,7 +289,7 @@
           placeBtn.style.display = 'inline-block';
           lockBtn.style.display = 'none';
           camBtn.style.display = 'none';
-          xrBtn.textContent = 'خروج من AR';
+          xrBtn.textContent = 'خروج';
           xrBtn.classList.add('active');
 
           session.addEventListener('end', exitWebXR);
@@ -220,8 +297,8 @@
           updateStatus();
         } catch (err) {
           console.error('WebXR error:', err);
-          statusEl.textContent = 'تعذر تشغيل WebXR — استخدم الماركر والتثبيت';
-          setTimeout(updateStatus, 2200);
+          statusEl.textContent = 'WebXR غير متاح — استخدم تثبيت ماركرليس';
+          setTimeout(updateStatus, 2000);
         }
       }
 
@@ -244,14 +321,18 @@
         placeBtn.style.display = 'none';
         lockBtn.style.display = 'inline-block';
         camBtn.style.display = 'inline-block';
-        xrBtn.textContent = 'دخول AR الأرضية (WebXR)';
+        xrBtn.textContent = 'AR أرضية';
         xrBtn.classList.remove('active');
 
-        markerEl.object3D.add(scaleWrapper.object3D);
-        scaleWrapper.object3D.position.set(0, 0, 0);
-        scaleWrapper.object3D.quaternion.identity();
-        scaleWrapper.object3D.scale.set(baseScale, baseScale, baseScale);
-        scaleWrapper.object3D.visible = markerVisible || isLocked;
+        if (isMarkerless) {
+          placeInFrontOfCamera();
+        } else {
+          markerEl.object3D.add(scaleWrapper.object3D);
+          scaleWrapper.object3D.position.set(0, 0, 0);
+          scaleWrapper.object3D.quaternion.identity();
+          scaleWrapper.object3D.scale.set(baseScale, baseScale, baseScale);
+          scaleWrapper.object3D.visible = markerVisible;
+        }
         updateStatus();
       }
 
@@ -273,10 +354,7 @@
         sceneEl.renderer.render(sceneEl.object3D, sceneEl.camera);
       }
 
-      xrBtn.addEventListener('click', () => {
-        if (xrSession) exitWebXR();
-        else enterWebXR();
-      });
+      xrBtn.addEventListener('click', () => (xrSession ? exitWebXR() : enterWebXR()));
 
       placeBtn.addEventListener('click', () => {
         if (!xrSession || !hasHitPose) return;
@@ -290,46 +368,11 @@
         scaleWrapper.object3D.quaternion.copy(quat);
         scaleWrapper.object3D.scale.set(baseScale * 0.35, baseScale * 0.35, baseScale * 0.35);
         scaleWrapper.object3D.visible = true;
-        isLocked = true;
-        statusEl.textContent = 'تم التثبيت على الأرض — لف حوله أو المس الضلفة/الدرج';
+        isMarkerless = true;
+        lockBtn.textContent = 'عودة للماركر';
+        lockBtn.classList.add('active');
+        statusEl.textContent = 'مثبّت على الأرض — لف حوله أو المس للفتح';
       });
-
-      // ===== تثبيت الماركر (وضع AR.js) =====
-      function toggleLock() {
-        if (!isReady) return;
-        if (!isLocked) {
-          if (!markerVisible) return;
-          sceneEl.object3D.updateMatrixWorld(true);
-          const worldPos = new THREE.Vector3();
-          const worldQuat = new THREE.Quaternion();
-          const worldScale = new THREE.Vector3();
-          scaleWrapper.object3D.getWorldPosition(worldPos);
-          scaleWrapper.object3D.getWorldQuaternion(worldQuat);
-          scaleWrapper.object3D.getWorldScale(worldScale);
-
-          sceneEl.object3D.add(scaleWrapper.object3D);
-          scaleWrapper.object3D.position.copy(worldPos);
-          scaleWrapper.object3D.quaternion.copy(worldQuat);
-          scaleWrapper.object3D.scale.copy(worldScale);
-          scaleWrapper.object3D.visible = true;
-
-          isLocked = true;
-          lockBtn.textContent = 'فك التثبيت';
-          lockBtn.classList.add('active');
-        } else {
-          markerEl.object3D.add(scaleWrapper.object3D);
-          scaleWrapper.object3D.position.set(0, 0, 0);
-          scaleWrapper.object3D.quaternion.identity();
-          scaleWrapper.object3D.scale.set(baseScale, baseScale, baseScale);
-          scaleWrapper.object3D.visible = markerVisible;
-
-          isLocked = false;
-          lockBtn.textContent = 'تثبيت الماركر';
-          lockBtn.classList.remove('active');
-        }
-        updateStatus();
-      }
-      lockBtn.addEventListener('click', toggleLock);
 
       // ===== تغيير الكاميرا (وضع AR.js) =====
       let videoDevices = [];
@@ -342,12 +385,13 @@
         const arSystem = sceneEl.systems && sceneEl.systems.arjs;
         const arToolkitSource = arSystem && arSystem._arToolkitSource;
 
-        let constraints;
         try {
           const devices = navigator.mediaDevices?.enumerateDevices
             ? (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput')
             : [];
           videoDevices = devices;
+
+          let constraints;
           if (devices.length > 1) {
             currentDeviceIndex = (currentDeviceIndex + 1) % devices.length;
             constraints = { video: { deviceId: { exact: devices[currentDeviceIndex].deviceId } }, audio: false };
@@ -372,7 +416,7 @@
             }
           }
           markerVisible = false;
-          if (!isLocked) scaleWrapper.object3D.visible = false;
+          if (!isMarkerless) scaleWrapper.object3D.visible = false;
           statusEl.textContent = devices.length > 1
             ? `كاميرا ${currentDeviceIndex + 1}/${devices.length}`
             : `كاميرا ${facingFallback === 'environment' ? 'خلفية' : 'أمامية'}`;
@@ -458,7 +502,7 @@
         parts.d2.openValue = DRAWER_OPEN_CM * unitFactor;
 
         isReady = true;
-        scaleWrapper.object3D.visible = markerVisible || isLocked;
+        scaleWrapper.object3D.visible = markerVisible || isMarkerless;
         checkWebXRSupport();
         updateStatus();
       }
@@ -494,7 +538,7 @@
         normalizeMaterials(el.object3D);
         loadedModels[key] = true;
         if (key === 'body') setupGeometryAndScale();
-        else if (isReady) scaleWrapper.object3D.visible = markerVisible || isLocked;
+        else if (isReady) scaleWrapper.object3D.visible = markerVisible || isMarkerless;
         updateStatus();
       }
 
@@ -511,13 +555,13 @@
 
       markerEl.addEventListener('markerFound', () => {
         markerVisible = true;
-        if (!isLocked && !xrSession && isReady) scaleWrapper.object3D.visible = true;
+        if (!isMarkerless && !xrSession && isReady) scaleWrapper.object3D.visible = true;
         updateStatus();
       });
 
       markerEl.addEventListener('markerLost', () => {
         markerVisible = false;
-        if (!isLocked && !xrSession) scaleWrapper.object3D.visible = false;
+        if (!isMarkerless && !xrSession) scaleWrapper.object3D.visible = false;
         updateStatus();
       });
 
@@ -532,7 +576,7 @@
 
       window.addEventListener('touchstart', (e) => {
         if (e.target.closest('#controls')) return;
-        if (e.touches.length === 2 && isLocked) {
+        if (e.touches.length === 2 && isMarkerless) {
           pinchStartDist = getTouchDist(e.touches);
           pinchStartScale = scaleWrapper.object3D.scale.x;
           isDragging = false;
@@ -540,7 +584,7 @@
       }, { passive: true });
 
       window.addEventListener('touchmove', (e) => {
-        if (e.touches.length === 2 && isLocked && pinchStartDist > 0) {
+        if (e.touches.length === 2 && isMarkerless && pinchStartDist > 0) {
           const ratio = getTouchDist(e.touches) / pinchStartDist;
           const next = THREE.MathUtils.clamp(pinchStartScale * ratio, baseScale * 0.15, baseScale * 2.5);
           scaleWrapper.object3D.scale.set(next, next, next);
@@ -555,7 +599,7 @@
       });
 
       window.addEventListener('pointermove', (e) => {
-        if (!isLocked || !isDragging || e.pressure === 0 && e.pointerType === 'mouse') return;
+        if (!isMarkerless || !isDragging || (e.pressure === 0 && e.pointerType === 'mouse')) return;
         const dx = e.clientX - lastX;
         lastX = e.clientX;
         scaleWrapper.object3D.rotation.y += dx * 0.01;
